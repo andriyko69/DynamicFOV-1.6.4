@@ -1,0 +1,12 @@
+[
+  {
+    "modid": "dynamicfov",
+    "name": "Dynamic FOV",
+    "description": "Adds a Dynamic FOV On/Off toggle to the Video Settings menu below View Bobbing (OptiFine HD_U_D1 compatible).",
+    "version": "1.0.0",
+    "mcversion": "1.6.4",
+    "url": "",
+    "authorList": ["Andriyko69"],
+    "credits": ""
+  }
+]

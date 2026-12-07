@@ -1,0 +1,89 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version "7.0.28"
+    id("net.minecraftforge.renamer") version "1.1.2"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(8)
+
+tasks.withType(JavaCompile) {
+    options.fork = true
+    options.encoding = 'UTF-8'
+    // Hard limit: 1.6.4 FML uses ASM 4.1 which only parses classfile <= 51 (Java 6/7).
+    options.compilerArgs += ['-source', '1.6', '-target', '1.6']
+}
+
+// Keep launchPatch isolated so it never enters the mod JAR.
+sourceSets.register('launchPatch')
+
+// Dev runtime resource dir alignment for FML 1.6.4.
+sourceSets.main.output.resourcesDir = file('build/classes/java/main')
+
+version = "1.0.0"
+group = "io.github.andriyko69.dynamicfov"
+base.archivesName = "DynamicFOV-1.6.4"
+
+repositories {
+    mavenCentral()
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    flatDir(
+        dir: 'libs'
+    )
+}
+
+minecraft {
+    mappings channel: 'snapshot', version: '20130918-1.6.3'
+
+    runs {
+        register('client') {
+            workingDir = file('runs/main/client/')
+            environment.put("tweakClass", "cpw.mods.fml.common.launcher.FMLTweaker")
+            jvmArgs "-Dfml.ignoreInvalidMinecraftCertificates=true"
+            environment.put("mainClass", "dev.launchfix.CmeSafeLaunch")
+        }
+        register('server') {
+            workingDir = file('runs/main/server/')
+            environment.put("tweakClass", "cpw.mods.fml.common.launcher.FMLServerTweaker")
+            jvmArgs "-Dfml.ignoreInvalidMinecraftCertificates=true"
+            environment.put("mainClass", "dev.launchfix.CmeSafeLaunch")
+        }
+    }
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+}
+
+sourceSets.launchPatch.compileClasspath = sourceSets.main.compileClasspath
+sourceSets.main.runtimeClasspath += sourceSets.launchPatch.output
+
+processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    inputs.property "version", project.version
+
+    from(sourceSets.main.resources.srcDirs) {
+        include 'mcmod.info'
+        expand 'version': project.version
+    }
+    from(sourceSets.main.resources.srcDirs) {
+        exclude 'mcmod.info'
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'dev'
+}
+
+renamer.mappings.from minecraft.dependency.toSrgFile
+
+def reobfJar = renamer.classes(tasks.named('jar', Jar)) {
+    map.from minecraft.dependency.toSrgFile
+    output.set(layout.buildDirectory.file("libs/${base.archivesName.get()}-${project.version}.jar"))
+}
+
+tasks.named('assemble') {
+    dependsOn reobfJar
+}
